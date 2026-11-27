@@ -137,3 +137,71 @@ TEST(AttachmentManagerTest, DetachReturnsFalseForUnknownId){
     std::remove(dbPath.c_str());
     fs::remove_all(baseDir);
 }
+
+TEST(AttachmentManagerTest, RetrieveCopiesFileBack){
+    const std::string dbPath = "test_attachment_manager_tmp.db";
+    const std::string baseDir = "test_attachment_manager_files_tmp";
+    const std::string source = "test_attachment_manager_source_tmp.txt";
+    const std::string destDir = "test_attachment_retrieve_tmp";
+
+    std::remove(dbPath.c_str());
+    fs::remove_all(baseDir);
+    fs::remove_all(destDir);
+    fs::remove(source);
+
+    {
+        std::ofstream out(source);
+        out << "content";
+    }
+
+    {
+        SQLiteStorage todos(dbPath);
+        todos.save({Todo(1, "write report")});
+    }
+
+    SQLiteAttachmentStorage metadata(dbPath);
+    AttachmentFileStore files(baseDir);
+    AttachmentManager manager(metadata, files);
+
+    int id = manager.attach(1, source);
+
+    bool retrieved = manager.retrieve(id, destDir);
+
+    EXPECT_TRUE(retrieved);
+
+    std::ifstream in(destDir + "/" + source);
+    ASSERT_TRUE(in.good());
+    std::string content;
+    std::getline(in, content);
+    EXPECT_EQ(content, "content");
+
+    std::remove(dbPath.c_str());
+    fs::remove_all(baseDir);
+    fs::remove_all(destDir);
+    fs::remove(source);
+}
+
+TEST(AttachmentManagerTest, RetrieveReturnsFalseForUnknownId){
+    const std::string dbPath = "test_attachment_manager_tmp.db";
+    const std::string baseDir = "test_attachment_manager_files_tmp";
+    const std::string destDir = "test_attachment_retrieve_tmp";
+
+    std::remove(dbPath.c_str());
+    fs::remove_all(baseDir);
+    fs::remove_all(destDir);
+
+    {
+        SQLiteStorage todos(dbPath);
+        todos.save({Todo(1, "write report")});
+    }
+
+    SQLiteAttachmentStorage metadata(dbPath);
+    AttachmentFileStore files(baseDir);
+    AttachmentManager manager(metadata, files);
+
+    EXPECT_FALSE(manager.retrieve(999, destDir));
+
+    std::remove(dbPath.c_str());
+    fs::remove_all(baseDir);
+    fs::remove_all(destDir);
+}
