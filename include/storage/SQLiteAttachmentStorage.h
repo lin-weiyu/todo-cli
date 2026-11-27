@@ -3,6 +3,7 @@
 #include "core/Attachment.h"
 #include <sqlite3.h>
 #include <string>
+#include <optional>
 /** 
 * @brief SQLite 附件存储：负责 attachments 表的读写
 *
@@ -46,6 +47,13 @@ public:
     * @throws std::runtime_error 当删除操作失败时
     */
     bool removeAttachment(int id) override;
+    
+    /**
+    * @brief 按 id 查找一条附件元数据
+    * @param id 附件 id
+    * @return 找到则返回该附件；未找到返回 std::nullopt
+     */
+    virtual std::optional<Attachment> getAttachment(int id) override;
 private:
     std::string dbPath_;        ///< SQLite 数据库文件路径
     sqlite3* db_ = nullptr;     ///< SQLite 数据库连接。

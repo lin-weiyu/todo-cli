@@ -135,3 +135,38 @@ bool SQLiteAttachmentStorage::removeAttachment(int id){
 
     return changed > 0;
 }
+
+
+std::optional<Attachment> SQLiteAttachmentStorage::getAttachment(int id){
+    sqlite3_stmt* stmt = nullptr;
+
+    const char* sql =   "SELECT id, task_id, original_name FROM attachments "
+                        "WHERE id = ?;";
+    
+    int rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
+    if (rc != SQLITE_OK){
+        throw std::runtime_error("Failed to prepare select: " + std::string(sqlite3_errmsg(db_)));
+    }
+
+    sqlite3_bind_int(stmt, 1, id);
+
+    rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW){
+        int rowId = sqlite3_column_int(stmt, 0);
+        int rowTaskId = sqlite3_column_int(stmt, 1);
+        const unsigned char* rawName = sqlite3_column_text(stmt, 2);
+
+        Attachment att(rowId, rowTaskId, rawName ? reinterpret_cast<const char*>(rawName) : "");
+        sqlite3_finalize(stmt);
+        return att;
+    }
+
+    if (rc != SQLITE_DONE){
+        std::string msg = sqlite3_errmsg(db_);
+        sqlite3_finalize(stmt);
+        throw std::runtime_error("Failed to get attachment: " + msg);
+    }
+
+    sqlite3_finalize(stmt);
+    return std::nullopt;
+}

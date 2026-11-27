@@ -34,4 +34,10 @@ public:
     */
     virtual bool removeAttachment(int id) = 0;
     
+    /**
+    * @brief 按 id 查找一条附件元数据
+    * @param id 附件 id
+    * @return 找到则返回该附件；未找到返回 std::nullopt
+    */
+    virtual std::optional<Attachment> getAttachment(int id) = 0;
 };
