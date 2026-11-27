@@ -3,6 +3,7 @@
 #include "storage/IAttachmentStorage.h"
 
 #include <filesystem>
+#include <string>
 
 namespace fs = std::filesystem;
 
@@ -29,4 +30,16 @@ bool AttachmentManager::detach(int id){
     bool removed = metadata_.removeAttachment(id);
     files_.remove(id);
     return removed;
+}
+
+bool AttachmentManager::retrieve(int id, const std::string& destDir){
+    auto att = metadata_.getAttachment(id);
+    if (!att){
+        return false;
+    }
+
+    fs::create_directories(destDir);
+    fs::copy_file(files_.path(id), destDir + "/" + att->originalName);
+
+    return true;
 }

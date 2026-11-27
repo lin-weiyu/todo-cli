@@ -34,6 +34,15 @@ public:
      */
     bool detach(int id);
 
+    /**
+    * @brief 取回一个附件：按 id 找到元数据，把存储的文件复制到目标目录并还原原始文件名
+    * @param id 附件 id
+    * @param destDir 目标目录（不存在会自动创建）
+    * @return true 找到并取回成功；false 未找到该 id
+    * @throws std::runtime_error 当复制文件失败时
+     */
+    bool retrieve(int id, const std::string& destDir);
+
 private:
     IAttachmentStorage& metadata_;  ///< 附件元数据存储
     AttachmentFileStore& files_;    ///< 附件文件存储
