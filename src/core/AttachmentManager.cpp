@@ -43,3 +43,7 @@ bool AttachmentManager::retrieve(int id, const std::string& destDir){
 
     return true;
 }
+
+std::vector<Attachment> AttachmentManager::listAttachments(int taskId){
+    return metadata_.listAttachments(taskId);
+}

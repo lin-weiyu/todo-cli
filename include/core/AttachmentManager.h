@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "core/Attachment.h"
 #include "storage/IAttachmentStorage.h"
@@ -43,6 +44,12 @@ public:
      */
     bool retrieve(int id, const std::string& destDir);
 
+    /**
+    * @brief 列出某任务的所有附件（转调元数据存储）
+    * @param taskId 任务 id
+    * @return 该任务的附件列表；没有附件时返回空列表
+    */
+    std::vector<Attachment> listAttachments(int taskId);
 private:
     IAttachmentStorage& metadata_;  ///< 附件元数据存储
     AttachmentFileStore& files_;    ///< 附件文件存储
