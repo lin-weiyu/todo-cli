@@ -32,18 +32,28 @@ bool AttachmentManager::detach(int id){
     return removed;
 }
 
-bool AttachmentManager::retrieve(int id, const std::string& destDir){
+bool AttachmentManager::retrieve(int id, const std::string& destDir, bool overwrite){
     auto att = metadata_.getAttachment(id);
     if (!att){
         return false;
     }
 
     fs::create_directories(destDir);
-    fs::copy_file(files_.path(id), destDir + "/" + att->originalName);
+
+    if (overwrite){
+        fs::copy_file(files_.path(id), destDir + "/" + att->originalName, fs::copy_options::overwrite_existing);
+    }
+    else{
+        fs::copy_file(files_.path(id), destDir + "/" + att->originalName);
+    }
 
     return true;
 }
 
 std::vector<Attachment> AttachmentManager::listAttachments(int taskId){
     return metadata_.listAttachments(taskId);
+}
+
+std::optional<Attachment> AttachmentManager::getAttachment(int id){
+    return metadata_.getAttachment(id);
 }

@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include <optional>
 
 #include "core/Attachment.h"
 #include "storage/IAttachmentStorage.h"
@@ -36,13 +37,21 @@ public:
     bool detach(int id);
 
     /**
+    * @brief 按 id 查找一条附件元数据（转调元数据存储）
+    * @param id 附件 id
+    * @return 找到则返回该附件；未找到返回 std::nullopt
+    */
+    std::optional<Attachment> getAttachment(int id);
+
+    /**
     * @brief 取回一个附件：按 id 找到元数据，把存储的文件复制到目标目录并还原原始文件名
     * @param id 附件 id
     * @param destDir 目标目录（不存在会自动创建）
+    * @param overwrite 目标文件已存在时是否覆盖
     * @return true 找到并取回成功；false 未找到该 id
     * @throws std::runtime_error 当复制文件失败时
      */
-    bool retrieve(int id, const std::string& destDir);
+    bool retrieve(int id, const std::string& destDir, bool overwrite = false);
 
     /**
     * @brief 列出某任务的所有附件（转调元数据存储）

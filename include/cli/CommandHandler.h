@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include <string>
+
 class CommandHandler{
 public:
     /**
@@ -12,4 +14,8 @@ public:
     * @param argv 参数数组。 
     */
     void handle(int argc, char* argv[]);
+
+private:
+    /// @brief 处理附件命令 (attach/attachments/get/detach)
+    void handleAttachmentCommand(const std::string& command, int argc, char* argv[]);
 };
