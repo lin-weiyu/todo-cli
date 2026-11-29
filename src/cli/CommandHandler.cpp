@@ -1,17 +1,36 @@
 #include "cli/CommandHandler.h"
 #include "utils/Logger.h"
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <cstdlib>
 #include <memory>
 
+#include "core/TodoManager.h"
+#include "core/AttachmentManager.h"
+#include "storage/AttachmentFileStore.h"
+#include "storage/SQLiteAttachmentStorage.h"
 #include "storage/IStorage.h"
 #include "storage/SQLiteStorage.h"
 #include "storage/Storage.h"
-#include "core/TodoManager.h"
+
 
 void CommandHandler::handle(int argc, char* argv[]){
-    std::string storageType = "json";
+    if (argc < 2){
+        // std::cout << "Usage: ./toda <command>" << std::endl;
+        Logger::error("Usage: ./todo <command>");
+        return;
+    }
+    
+    std::string command = argv[1];
+
+    // 附件命令：走附件栈
+    if (command == "attach" || command == "attachments" || command == "get" || command == "detach"){
+        handleAttachmentCommand(command, argc, argv);
+        return;
+    }
+
+    std::string storageType = "sqlite";     /// 两种模式：json 或者 sqlite
     if (const char* envType = std::getenv("TODO_STORAGE")){
         storageType = envType;
     }
@@ -34,14 +53,7 @@ void CommandHandler::handle(int argc, char* argv[]){
     }
 
     TodoManager manager(*storage);
-
-    if (argc < 2){
-        // std::cout << "Usage: ./toda <command>" << std::endl;
-        Logger::error("Usage: ./todo <command>");
-        return;
-    }
     
-    std::string command = argv[1];
 
     if (command == "add"){
         if (argc < 3){
@@ -157,5 +169,132 @@ void CommandHandler::handle(int argc, char* argv[]){
     }
     else{
         Logger::error("Unknow command.");
+    }
+}
+
+
+void CommandHandler::handleAttachmentCommand(const std::string& command, int argc, char* argv[]){
+    // 附件只支持 SQLite后端
+    std::string storageType = "sqlite";  /// 两种模式：json 或者 sqlite
+    if (const char* envType = std::getenv("TODO_STORAGE")){
+        storageType = envType;
+    }
+    if (storageType != "sqlite"){
+        Logger::error("Attachments require the SQLite backend. Run with TODO_STORAGE=sqlite.");
+        return;
+    }
+
+    std::string dbPath = "data/tasks.db";
+    if (const char* envDb = std::getenv("TODO_DB_FILE")){
+        dbPath = envDb;
+    }
+    std::string attachDir = "data/attachments";
+    if (const char* envDir = std::getenv("TODO_ATTACHMENTS_DIR")){
+        attachDir = envDir;
+    }
+
+    SQLiteAttachmentStorage metadata(dbPath);
+    AttachmentFileStore files(attachDir);
+    AttachmentManager manager(metadata, files);
+
+    if (command == "attach"){
+        if (argc < 4){
+            Logger::error("Usage: todo attach <taskId> <file>");
+            return;
+        }
+        int taskId = 0;
+        try{
+            taskId = std::stoi(argv[2]);
+        }
+        catch(const std::invalid_argument&){
+            Logger::error("Task id must be a number");
+            return;
+        }
+        catch(const std::out_of_range&){
+            Logger::error("Task id is too large");
+            return;
+        }
+
+        int id = manager.attach(taskId, argv[3]);
+        Logger::info("Attachment added with id " + std::to_string(id));
+    }
+    else if (command == "attachments"){
+        if (argc < 3){
+            Logger::error("Usage: todo attachments <taskId>");
+            return;
+        }
+        int taskId = 0;
+        try{
+            taskId = std::stoi(argv[2]);
+        }
+        catch(const std::invalid_argument&){
+            Logger::error("Task id must be a number");
+            return;
+        }
+        catch(const std::out_of_range&){
+            Logger::error("Task id is too large");
+            return;
+        }
+
+        auto list = manager.listAttachments(taskId);
+        if (list.empty()){
+            std::cout << "No attachments." << std::endl;
+        }
+        else{
+            for (const auto& att : list){
+                std::cout << att.id << ". " << att.originalName << std::endl;
+            }
+        }
+    }
+    else if (command == "get"){
+        if (argc < 3){
+            Logger::error("Usage: todo get <attachmentId> [destDir]");
+            return;
+        }
+        int id = 0;
+        try{
+            id = std::stoi(argv[2]);
+        }
+        catch(const std::invalid_argument&){
+            Logger::error("Attachment id must be a number");
+            return;
+        }
+
+        std::string destDir = ".";
+        if (argc >= 4){
+            destDir = argv[3];
+        }
+
+        if (manager.retrieve(id, destDir)){
+            Logger::info("Attachment retrieved to " + destDir);
+        }
+        else{
+            Logger::error("Attachment not found");
+        }
+    }
+    else if (command == "detach"){
+        if (argc < 3){
+            Logger::error("Usage: todo detach <attachmentId>");
+            return;
+        }
+        int id = 0;
+        try{
+            id = std::stoi(argv[2]);
+        }
+        catch(const std::invalid_argument&){
+            Logger::error("Attachment id must be a number");
+            return;
+        }
+        catch(const std::out_of_range&){
+            Logger::error("Atttachment id is too large");
+            return;
+        }
+
+        if (manager.detach(id)){
+            Logger::info("Attachment detached");
+        }
+        else{
+            Logger::error("Attachment not found");
+        }
     }
 }
