@@ -5,6 +5,7 @@
 #include <string>
 #include <cstdlib>
 #include <memory>
+#include <filesystem>
 
 #include "core/TodoManager.h"
 #include "core/AttachmentManager.h"
@@ -14,6 +15,7 @@
 #include "storage/SQLiteStorage.h"
 #include "storage/Storage.h"
 
+namespace fs = std::filesystem;
 
 void CommandHandler::handle(int argc, char* argv[]){
     if (argc < 2){
@@ -215,6 +217,33 @@ void CommandHandler::handleAttachmentCommand(const std::string& command, int arg
             return;
         }
 
+        std::string sourcePath = argv[3];
+        std::string originalName = fs::path(sourcePath).filename().string();
+
+        bool duplicate = false;
+        Attachment duplicate_att(0, 0, "");
+        for (const auto& att: manager.listAttachments(taskId)){
+            if (att.originalName == originalName){
+                duplicate = true;
+                duplicate_att = att;
+                break;
+            }
+        }
+
+        while (duplicate){
+            std::cout << "Attachment " << originalName << " already exists. Overwrite? [y/N] ";
+            std::string answer;
+            std::getline(std::cin, answer);
+            if (answer == "n" || answer == "N"){
+                Logger::info("Skipped.");
+                return;
+            }
+            else if (answer == "y" || answer == "Y"){
+                manager.detach(duplicate_att.id);
+                break;
+            }
+        }
+        
         int id = manager.attach(taskId, argv[3]);
         Logger::info("Attachment added with id " + std::to_string(id));
     }
@@ -259,18 +288,43 @@ void CommandHandler::handleAttachmentCommand(const std::string& command, int arg
             Logger::error("Attachment id must be a number");
             return;
         }
+        catch(const std::out_of_range&){
+            Logger::error("Attachment id is too large");
+            return;
+        }
 
         std::string destDir = ".";
         if (argc >= 4){
             destDir = argv[3];
         }
 
-        if (manager.retrieve(id, destDir)){
-            Logger::info("Attachment retrieved to " + destDir);
-        }
-        else{
+        auto att =manager.getAttachment(id);
+
+        if (!att){
             Logger::error("Attachment not found");
+            return;
         }
+
+        std::string destPath = destDir + "/" + att->originalName;
+        bool overwrite = false;
+        
+        bool duplicate = fs::exists(destPath);
+        while (duplicate){
+            std::cout << "File " << destPath << " already exists. Overwrite? [y/N] ";
+            std::string answer;
+            std::getline(std::cin, answer);
+            if (answer == "n" || answer == "N"){
+                Logger::info("Skipped.");
+                return;
+            }
+            else if (answer == "y" || answer == "Y"){
+                overwrite = true;
+                break;
+            }
+        }
+
+        manager.retrieve(id, destDir, overwrite);
+        Logger::info("Attachment retrieved to " + destDir);
     }
     else if (command == "detach"){
         if (argc < 3){
@@ -286,7 +340,7 @@ void CommandHandler::handleAttachmentCommand(const std::string& command, int arg
             return;
         }
         catch(const std::out_of_range&){
-            Logger::error("Atttachment id is too large");
+            Logger::error("Attachment id is too large");
             return;
         }
 

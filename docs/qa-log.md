@@ -35,6 +35,7 @@
 - [013] 2026-11-22 — 项目中怎么设计、引入和使用 SQLite 数据库
 - [014] 2026-11-22 — 明确导师式编码原则：模型引导，用户亲自实现
 - [015] 2026-11-25 — 决定跳过旧 JSON 导入，直接进入附件
+- [016] 2026-11-29 — 附件 CLI 接入、默认切 SQLite、覆盖确认
 
 ---
 
@@ -279,4 +280,19 @@
 - **涉及概念**：YAGNI（不为低价值需求造功能）、范围控制、迁移路径 vs 数据量、核对数据前先确认“看的是哪个存储”。
 - **相关代码/文件**：[路线文档](topics/engineering-roadmap.md)（P0）、[data/tasks.json](../data/tasks.json)。
 - **延伸**：直接进入 P1 附件；附件会自然触发“全量快照 → Repository/DAO 按操作”重构。
+
+---
+
+## [016] 2026-11-29 — 附件 CLI 接入、默认切 SQLite、覆盖确认
+
+- **问题**：把做好的附件后端接入 CLI；同名附件、取回覆盖时想询问用户；以后默认 SQLite。
+- **背景**：附件后端（元数据 `SQLiteAttachmentStorage` + 文件 `AttachmentFileStore` + 编排 `AttachmentManager`）已完成，需要 CLI 命令 `attach/attachments/get/detach` 才能演示。
+- **回答/过程**：
+  - 附件命令在 `CommandHandler::handle()` 最前面拦截，走「附件栈」（SQLiteAttachmentStorage + AttachmentFileStore + AttachmentManager），不先建任务 storage。
+  - **关键设计原则**：交互式询问（`std::cin`）放表现层（CLI），不放业务层（manager）——manager 保持可测试、不交互；只提供能力（`retrieve` 加 `overwrite` 参数、`getAttachment` 转调），CLI 负责询问和读输入。
+  - 默认后端从 `json` 改为 `sqlite`；JSON 通过 `TODO_STORAGE=json` 显式选择。
+  - 同名附件：attach 时查到同名→询问覆盖→是则 detach 旧的再 attach 新的；取回时目标已存在→询问覆盖→是则 `retrieve(id, dir, overwrite=true)` 用 `copy_options::overwrite_existing`。
+- **涉及概念**：表现层 vs 业务层职责分离、交互式 CLI、`std::optional` 转调、`copy_options::overwrite_existing`、默认值演进。
+- **相关代码/文件**：[CommandHandler.cpp](../src/cli/CommandHandler.cpp)、[AttachmentManager](../src/core/AttachmentManager.cpp)、[附件分层笔记](topics/attachments.md)。
+- **延伸**：下一步 P2 协作模型/权限设计；附件 CLI 尚缺单元/端到端测试（当前靠手动冒烟验证），`detach`/`get` 分支需补 `out_of_range` 捕获。
 
