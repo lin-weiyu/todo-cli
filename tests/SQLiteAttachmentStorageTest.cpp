@@ -131,3 +131,43 @@ TEST(SQLiteAttachmentStorageTest, RemoveAttachmentReturnsFalseForUnknownId){
 
     std::remove(path.c_str());
 }
+
+TEST(SQLiteAttachmentStorageTest, GetAttachmentReturnsAttachment){
+    const std::string path = "test_attachment_storage_tmp.db";
+
+    std::remove(path.c_str());
+
+    {
+        SQLiteStorage todos(path);
+        todos.save({Todo(1, "write report")});
+    }
+
+    SQLiteAttachmentStorage attachments(path);
+    int id = attachments.addAttachment(1, "report.pdf");
+
+    auto found = attachments.getAttachment(id);
+
+    ASSERT_TRUE(found.has_value());
+    EXPECT_EQ(found->id, id);
+    EXPECT_EQ(found->taskId, 1);
+    EXPECT_EQ(found->originalName, "report.pdf");
+
+    std::remove(path.c_str());
+}
+
+TEST(SQLiteAttachmentStorageTest, GetAttachmentReturnsNulloptForUnknownId){
+    const std::string path = "test_attachment_storage_tmp.db";
+
+    std::remove(path.c_str());
+
+    {
+        SQLiteStorage todos(path);
+        todos.save({Todo(1, "write report")});
+    }
+
+    SQLiteAttachmentStorage attachments(path);
+
+    EXPECT_FALSE(attachments.getAttachment(999).has_value());
+
+    std::remove(path.c_str());
+}
